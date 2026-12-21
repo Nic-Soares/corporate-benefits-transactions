@@ -29,6 +29,19 @@ git push origin vX.Y.Z
 
    Then Releases → Draft a new release → the tag, its `CHANGELOG.md` section as
    the notes, and the Kaggle version it matches.
+   - attach the dataset to the release: every file of `data/dataset/` except
+     `.gitkeep`, the same files as the Kaggle version:
+
+```bash
+gh release upload vX.Y.Z data/dataset/*.parquet data/dataset/*.csv \
+  data/dataset/*.md data/dataset/dataset_metadata.json
+```
+
+   Projects that read the dataset download it from there by tag, without a
+   Kaggle account (`benefits-transactions-analytics` pins one in its
+   `dataset.version`). The files are release assets, not commits: `data/`
+   stays out of Git. Once published, a release's files don't change; a new
+   dataset is a new version.
 
 ## GitHub settings (once)
 
