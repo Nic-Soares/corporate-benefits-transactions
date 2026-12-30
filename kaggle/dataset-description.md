@@ -10,14 +10,14 @@ One simulated year, **September 2025 to August 2026**, as a star schema in Parqu
 
 | File | Rows | What it holds |
 |---|---:|---|
-| `fact_transactions.parquet` | 5,689,874 | Every purchase, withdrawal or reversal attempt and the issuer's answer |
-| `fact_balance_movements.parquet` | 5,608,434 | The ledger: monthly credits, debits and reversals, chained per wallet |
-| `dim_card_wallets.parquet` | 79,517 | Each wallet of each card: monthly credit, limits, final balance |
-| `dim_cards.parquet` | 45,847 | Cards: program, network, physical or virtual |
-| `dim_cardholders.parquet` | 34,432 | Employees: employer, municipality, admission |
+| `fact_transactions.parquet` | 6,026,738 | Every purchase, withdrawal or reversal attempt and the issuer's answer |
+| `fact_balance_movements.parquet` | 6,004,466 | The ledger: monthly credits, debits and reversals, chained per wallet |
+| `dim_card_wallets.parquet` | 84,699 | Each wallet of each card: monthly credit, limits, final balance |
+| `dim_cards.parquet` | 40,140 | Cards: program, network, physical or virtual |
+| `dim_cardholders.parquet` | 31,770 | Employees: employer, municipality, admission |
 | `dim_companies.parquet` | 800 | Employers by segment (SME, Middle, Corporate, Public) and their branches |
 | `dim_establishments.parquet` | 8,000 | Shops, online businesses and cash machines: category, CNAE, MCC, municipality |
-| `dim_terminals.parquet` | 12,000 | POS, TEF, e-commerce gateways and ATMs, with their acquirer |
+| `dim_terminals.parquet` | 11,915 | POS, TEF, e-commerce gateways and ATMs, with their acquirer |
 | `dim_wallets`, `dim_card_programs`, `dim_transaction_modalities`, `dim_acquirers` | small | The catalogues |
 | `ref_response_codes`, `ref_program_wallets`, `ref_cnae_wallets`, `ref_mcc_wallets`, `ref_mcc_modalities` | small | The rules behind each answer: codes, which wallets a program holds, which wallet a CNAE or MCC accepts, which brand accepts an MCC |
 
@@ -35,7 +35,7 @@ Key columns of `fact_transactions`: `amount` (BRL), `date`, `response_code` (`00
 
 ## How it was made
 
-An open-source pipeline (Python, Polars, PostgreSQL, DuckDB) generates the world, simulates the attempts month by month in time order — balances move, daily limits count, reversals come later — and exports only if 88 quality checks and a statistical profile pass. The same seed reproduces the same dataset: [github.com/Nic-Soares/corporate-benefits-transactions](https://github.com/Nic-Soares/corporate-benefits-transactions).
+An open-source pipeline (Python, Polars, PostgreSQL, DuckDB) generates the world, simulates the attempts month by month in time order — balances move, daily limits count, reversals come later — and exports only if 93 quality checks and a statistical profile pass. The same seed reproduces the same dataset: [github.com/Nic-Soares/corporate-benefits-transactions](https://github.com/Nic-Soares/corporate-benefits-transactions).
 
 The reference data is public — IBGE (CNAE, municipalities, population, municipal GDP) and the public MCC list. Every weight, balance, limit, ticket and acceptance rule is synthetic, shaped after how the Brazilian benefits market works, not taken from any company's data.
 
@@ -58,4 +58,4 @@ The reference data is public — IBGE (CNAE, municipalities, population, municip
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, including commercially, crediting:
 
-> Nicolas Santos, *Brazilian Benefit-Card Transactions (synthetic)*, v1.1.0, 2026. https://github.com/Nic-Soares/corporate-benefits-transactions
+> Nicolas Santos, *Brazilian Benefit-Card Transactions (synthetic)*, v1.1.1, 2026. https://github.com/Nic-Soares/corporate-benefits-transactions

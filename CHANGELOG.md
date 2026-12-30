@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.1 (unreleased)
+
+### Fixes
+
+* Fraud no longer piles up at the end of the year. It fell on the days before a card's issue (383 attempts) or a terminal's installation (941), rose from 984 attempts in the first month to 7,460 in the last, and peaked on 31 August (668). Now an incident draws its day first, then a card in use and terminals installed by then: fraud per card in use follows the calendar ([ADR-021](docs/adr/021-fraud-day-first.md))
+* Nothing is dated after the window: 1,631 cards were issued, and 69 terminals installed, on 1 September 2026. A cardholder hired in the last weeks may have no card yet, and a shop accredited in them no terminal
+* A skimmed shop's visits fall within two weeks, not anywhere in the year
+
+### Quality
+
+* 5 more checks (93): two rules on the dates and three measures of fraud over time
+
+Same tables and columns as 1.1.0, but every generated record changes, ids included: recompute any reference number taken from 1.1.0, and don't join files of the two versions.
+
 ## 1.1.0 (2026-12-30)
 
 ### Features

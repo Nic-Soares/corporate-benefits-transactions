@@ -16,6 +16,9 @@ from src.entities.establishments import CATEGORIES, mcc_for
 
 STATUS_OPTIONS = load_reference()["status_options"]
 REFERENCE = load_reference()
+LAST_DAY = date(2026, 10, 29)
+ISSUE_DELAY = timedelta(days=fake.SETTINGS["card_issue_days_after_admission"]["max"])
+INSTALL_DELAY = timedelta(days=fake.SETTINGS["terminal_install_days_after_accreditation"]["max"])
 
 
 def _schema_columns(table: str) -> list[str]:
@@ -80,14 +83,26 @@ def test_dates_follow_their_parents(tables):
     installed = t["terminals"].join(t["establishments"], left_on="establishment_id", right_on="id")
     assert (installed["installation_date"] >= installed["accreditation_date"]).all()
 
-    today = date(2026, 10, 30)
-    for df, column in [
-        (t["companies"], "registration_date"),
-        (t["cards"], "issue_date"),
-        (t["card_wallets"], "activation_date"),
-        (t["terminals"], "installation_date"),
+
+@pytest.mark.parametrize("seed", range(5))
+def test_nothing_is_dated_after_the_window(build_tables, seed):
+    """The simulated window ends on the eve of the reference day; cards and
+    terminals due later are left out, not piled on the last day."""
+    fake.seed(seed, today=date(2026, 10, 30))
+    t = build_tables()
+    last = date(2026, 10, 29)
+    for name, column in [
+        ("companies", "registration_date"),
+        ("cardholders", "admission_date"),
+        ("cards", "issue_date"),
+        ("card_wallets", "activation_date"),
+        ("establishments", "accreditation_date"),
+        ("terminals", "installation_date"),
     ]:
-        assert df[column].max() <= today
+        assert t[name][column].max() <= last, (name, column)
+        if "status_since" in t[name].columns:
+            assert t[name]["status_since"].max() <= last, name
+    assert (t["cards"]["issue_date"] == last).mean() < 0.02
 
 
 def test_card_wallets_follow_the_company(tables):
@@ -140,10 +155,15 @@ def test_card_network_follows_the_program(tables):
 
 
 def test_cards_follow_the_company_bundle(tables):
-    """A company's cardholders hold the same programs, one card each."""
+    """A company's cardholders hold the same programs, one card each (some of
+    them not issued yet when hired in the last weeks)."""
     bundles = [set(b["programs"]) for b in fake.SETTINGS["program_bundles"]]
     cards = tables["cards"].join(
-        tables["cardholders"].select("id", "company_id"), left_on="cardholder_id", right_on="id"
+        tables["cardholders"]
+        .filter(pl.col("admission_date") <= LAST_DAY - ISSUE_DELAY)
+        .select("id", "company_id"),
+        left_on="cardholder_id",
+        right_on="id",
     )
     per_holder = cards.group_by("cardholder_id", "company_id").agg(pl.col("program_id"))
     for company_id, group in per_holder.group_by("company_id"):
@@ -177,13 +197,17 @@ def test_establishments(tables):
 
 
 def test_terminals(tables):
-    """Each establishment has a terminal of its kind, of an acquirer that has that model."""
+    """Each establishment has a terminal of its kind, of an acquirer that has that
+    model; one accredited in the last weeks may not have it yet."""
     terminals = tables["terminals"].join(
         tables["establishments"].select("id", "category"),
         left_on="establishment_id",
         right_on="id",
     )
-    assert set(terminals["establishment_id"]) == set(tables["establishments"]["id"])
+    settled = tables["establishments"].filter(
+        pl.col("accreditation_date") <= LAST_DAY - INSTALL_DELAY
+    )
+    assert set(settled["id"]) <= set(terminals["establishment_id"])
     allowed = {
         (acquirer, model["model"], model["type"])
         for acquirer, models in REFERENCE["terminal_models_by_acquirer"].items()
