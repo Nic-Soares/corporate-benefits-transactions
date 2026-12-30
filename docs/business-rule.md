@@ -65,6 +65,26 @@ Brand cards withdraw at cash machines (MCC `6011`) from the GIFT wallet only (`w
 
 Example: a Visa multi-benefit card at a restaurant (MCC `5812`) with MEAL 20.00 and GIFT 1,000.00 buys 50.00 → MEAL can't pay, FOOD doesn't take `5812`, GIFT pays.
 
+## The intended wallet
+
+`card_wallet_id` is the wallet the issuer charged, or would have charged on a decline for balance or limits. A decline before the routing (PIN, status, terminal…) or inside it leaves it empty, so approval per wallet computed on it misses those declines. `intended_card_wallet_id` says where every attempt was going, from what the issuer knows (`intended_wallet`, which walks the same routing as `route_wallet`; [ADR-020](adr/020-intended-wallet.md)):
+
+1. A wallet was charged, or would have been → that one.
+2. Otherwise the routing above is applied, whatever check declined the attempt:
+
+| The routing | Intended wallet |
+|---|---|
+| Reaches wallets that are held, active and accepted here | The first with enough balance; if none has it, the first |
+| A step (active, accepted here) rules out every candidate, and only one had got to it | That one |
+| The same, and several had got to it | Empty: choosing by priority would pile the declines on MEAL or MOBILITY |
+| The card holds no wallet of the option; a withdrawal on the proprietary network | Empty |
+
+3. A reversal → the wallets of its purchase.
+
+Example: a wrong PIN with *Food* picked → the card's FOOD wallet. *Others* at a shop that takes none of the card's MOBILITY, HEALTH and GIFT → empty; if the card holds only GIFT → GIFT.
+
+On a brand card GIFT accepts any MCC, so a card that holds an active GIFT always has an intended wallet, even where the brand declines the MCC.
+
 ## Authorization
 
 `config/authorization.yaml → validation_order`; the first failure declines.

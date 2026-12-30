@@ -1,7 +1,7 @@
 # Development Roadmap — Corporate Benefits Transactions
 
 **Repository:** `corporate-benefits-transactions` (Python 3.14 + uv + polars + mimesis, PostgreSQL in Docker as OLTP, DuckDB as OLAP, Parquet → Kaggle)
-**Last updated:** 2026-11-03
+**Last updated:** 2026-12-30
 
 ---
 
@@ -22,6 +22,7 @@
 | `EP-11` Kaggle release | ✅ Done — public 2026-11-03 | Kaggle |
 | `EP-12` Architecture review: a coherent dataset at volume | ✅ Done — merged into `develop` 2026-11-03 |
 | `EP-13` Layout and developer infrastructure | ✅ Done — merged into `develop` 2026-11-03 (ADR-019) | code, `config/`, `database/`, `.github/` |
+| `EP-14` Approval by wallet | 🔄 In review — dataset `1.1.0` (ADR-020) | code, `database/`, `docs/`, `kaggle/` |
 
 ### Git workflow
 
@@ -628,3 +629,15 @@ Found on the way: `src/adapters/`, an empty folder left by an old commit.
 - [x] README in the Best-README-Template layout: badges, table of contents, usage, architecture, data sources, roadmap, contributing, contact
 - [x] `.portfolio/` for the portfolio site: `project.json`, content in English, Portuguese and Spanish, charts drawn from the official dataset and diagrams from Mermaid (`*.mmd` next to each `.svg`); checked with the portfolio's own ingestion. The repository needs the `portfolio` topic on GitHub
 
+---
+
+## EP-14 — Approval by wallet
+
+**Dependencies:** `EP-10`. **Size:** S (~half a day). Approval per wallet left out the declines that came before a wallet was chosen (52% of them) and came out too high.
+
+### ST-14.1 — The intended wallet
+- [x] `intended_card_wallet_id` (OLTP and `fact_transactions`) and `intended_wallet_id`: the wallet charged or, on an earlier decline, the one the issuer's routing points to; empty when several were possible (ADR-020)
+- [x] `route_wallet` and `intended_wallet` share one walk of the routing; no new random draw
+- [x] Export: two foreign keys and three rules (88 checks on a full dataset)
+- [x] Validated against the files of `v1.0.0`: every old column with the same values
+- [ ] Release `v1.1.0` and the new Kaggle version

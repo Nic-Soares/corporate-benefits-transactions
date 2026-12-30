@@ -257,6 +257,7 @@ Every record is synthetic. The generators draw on public reference data, version
 - [x] DuckDB star schema and the checked Parquet export (EP-09, EP-10)
 - [x] Architecture review: reproducible, one acceptance rule, volume, statistical profile (EP-12)
 - [x] Flat layout, config by purpose, `make` (EP-13)
+- [x] The wallet every attempt was going to, for approval by wallet (EP-14)
 - [x] Kaggle release: dataset page and an example notebook (EP-11)
 
 See the [roadmap](docs/planning/ROADMAP.md) for every story.
