@@ -72,7 +72,13 @@ def _acceptance(cnae_wallets_df: pl.DataFrame | Table, mcc_wallets_df: pl.DataFr
     return cnae.memo[key]
 
 
-def route_wallet(
+def _sole(candidates: list[dict[str, Any]]) -> str | None:
+    """The id of the only candidate; None when there are several: choosing one by
+    priority would pile the declines on the first wallets of the list."""
+    return candidates[0]["id"] if len(candidates) == 1 else None
+
+
+def _route(
     transaction: dict[str, Any],
     cards_df: pl.DataFrame,
     establishments_df: pl.DataFrame,
@@ -80,8 +86,10 @@ def route_wallet(
     wallets_df: pl.DataFrame,
     cnae_wallets_df: pl.DataFrame,
     mcc_wallets_df: pl.DataFrame,
-) -> dict[str, Any]:
-    """The card wallet the issuer charges; it comes back as `card_wallet_id`.
+) -> tuple[dict[str, Any], str | None]:
+    """(answer, intended card wallet id): one walk of the routing gives what the
+    issuer charges (`route_wallet`) and where the attempt was going
+    (`intended_wallet`).
 
     The candidates, in order: proprietary network — the wallets of the option
     picked on the terminal (`wallet_option`); brand — `wallet_priority`; cash
@@ -93,13 +101,13 @@ def route_wallet(
     """
     card, establishment, failure = _card_and_establishment(transaction, cards_df, establishments_df)
     if failure:
-        return failure
+        return failure, None
 
     rule = BUSINESS_RULES["wallet_routing"]
     proprietary = card["modality_id"] in PROPRIETARY_MODALITIES
     if transaction["transaction_type"] == "withdrawal":
         if proprietary:
-            return fail(rule["error_code"], "withdrawal_not_allowed")
+            return fail(rule["error_code"], "withdrawal_not_allowed"), None
         priority = rule["withdrawal_wallets"]
     elif proprietary:
         priority = rule["proprietary_options"].get(transaction["wallet_option"], [])
@@ -109,19 +117,19 @@ def route_wallet(
     held = {row["wallet_id"]: row for row in find_all(card_wallets_df, card_id=card["id"])}
     candidates = [held[wallet] for wallet in priority if wallet in held]
     if not candidates:
-        return fail(rule["error_code"], "wallet_not_on_card")
+        return fail(rule["error_code"], "wallet_not_on_card"), None
 
     enabled = {row["id"] for row in find_all(wallets_df, active=True)}
     today = transaction_date(transaction)
-    candidates = [
+    active = [
         c
         for c in candidates
         if status_on(c, today) == "active"
         and c["wallet_id"] in enabled
         and c.get("activation_date", today) <= today
     ]
-    if not candidates:
-        return fail(rule["error_code"], "card_wallet_inactive")
+    if not active:
+        return fail(rule["error_code"], "card_wallet_inactive"), _sole(candidates)
 
     acceptance = _acceptance(cnae_wallets_df, mcc_wallets_df)
     if proprietary:
@@ -130,13 +138,28 @@ def route_wallet(
     else:
         accepted = acceptance.by_mcc(establishment["mcc_code"])
         reason = "no_wallet_for_mcc"
-    candidates = [c for c in candidates if c["wallet_id"] in accepted]
-    if not candidates:
-        return fail(rule["error_code"], reason)
+    usable = [c for c in active if c["wallet_id"] in accepted]
+    if not usable:
+        return fail(rule["error_code"], reason), _sole(active)
 
-    for card_wallet in candidates:
+    for card_wallet in usable:
         if card_wallet["current_balance"] >= transaction["amount"]:
-            return PASS | {"card_wallet_id": card_wallet["id"]}
+            return PASS | {"card_wallet_id": card_wallet["id"]}, card_wallet["id"]
     # Declined for balance: the wallet it would have charged first comes back too
     balance_code = RULES["balance_and_limits_validations"]["current_balance"]["error_code"]
-    return fail(balance_code, "insufficient_balance") | {"card_wallet_id": candidates[0]["id"]}
+    first = usable[0]["id"]
+    return fail(balance_code, "insufficient_balance") | {"card_wallet_id": first}, first
+
+
+def route_wallet(transaction: dict[str, Any], *tables: pl.DataFrame | Table) -> dict[str, Any]:
+    """The card wallet the issuer charges; it comes back as `card_wallet_id`.
+    The tables and the rules are those of `_route`."""
+    return _route(transaction, *tables)[0]
+
+
+def intended_wallet(transaction: dict[str, Any], *tables: pl.DataFrame | Table) -> str | None:
+    """The card wallet an attempt was going to, whatever declined it, from what the
+    issuer knows: the one the routing (`_route`) reaches or, when a step rules out
+    every candidate, the one that got to that step if it was alone. None when
+    several did, or when the card holds none of the option's wallets."""
+    return _route(transaction, *tables)[1]

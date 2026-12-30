@@ -18,6 +18,8 @@ Every attempt to pay, withdraw or reverse with a benefit card, and the issuer's 
 | `modality_id` | VARCHAR | Network the card runs on: OWN (issuer's proprietary network, 3-party) or VISA, MASTERCARD, ELO (4-party) |
 | `card_wallet_id` | VARCHAR | Wallet of the card the issuer charged (dim_card_wallets); on a decline for balance, the wallet it would have charged; empty when the decline came before a wallet was chosen |
 | `wallet_id` | VARCHAR | Type of that wallet: FOOD, MEAL, MOBILITY, HEALTH, HOME_OFFICE, EDUCATION, GIFT, PREMIUM |
+| `intended_card_wallet_id` | VARCHAR | Wallet of the card the attempt was going to (dim_card_wallets), whatever declined it: the one charged or, on an earlier decline, the one the issuer's routing points to; empty when the routing leaves none or several |
+| `intended_wallet_id` | VARCHAR | Type of the intended wallet; use it for approval by wallet, since wallet_id misses the declines that came before a wallet was chosen |
 | `transaction_type` | VARCHAR | purchase, withdrawal (cash, brand cards, GIFT wallet) or reversal |
 | `wallet_option` | VARCHAR | Proprietary network: the option picked on the terminal (FOOD, MEAL, OTHERS); empty on brand cards |
 | `establishment_id` | VARCHAR | Where (dim_establishments) |
