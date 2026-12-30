@@ -125,21 +125,19 @@ class Calendar:
         start = datetime.combine(end, datetime.min.time())
         self.days = [start - timedelta(days=d) for d in range(days_back, 0, -1)]
         self.dates = [day.date() for day in self.days]
-        intensity = {
+        self.intensity = {
             month: random.lognormvariate(0, SEASONALITY["month_noise_sigma"])
             for month in sorted({(day.year, day.month) for day in self.dates})
         }
-        weeks = USAGE["weekday_weights_by_category"]
         self.cum = {
-            category: list(
-                accumulate(
-                    _day_weight(day, weeks.get(category, USAGE["weekday_weights"]), category)
-                    * intensity[day.year, day.month]
-                    for day in self.days
-                )
-            )
+            category: list(accumulate(self.weight(day, category) for day in self.days))
             for category in [None, *categories]
         }
+
+    def weight(self, day: datetime, category: str | None = None) -> float:
+        """How much `day` sells; a day out of the window has no intensity of its own."""
+        week = USAGE["weekday_weights_by_category"].get(category, USAGE["weekday_weights"])
+        return _day_weight(day, week, category) * self.intensity.get((day.year, day.month), 1.0)
 
     def day(self, earliest: date, category: str | None, latest: date | None = None) -> datetime:
         """A day of the window from `earliest` on (to `latest`), by the category's
@@ -159,10 +157,6 @@ class Calendar:
         hours = USAGE["hour_weights_by_category"].get(category, USAGE["hour_weights"])
         hour = random.choices(range(24), weights=hours)[0]
         return day + timedelta(hours=hour, seconds=random.randint(0, 3599))
-
-    def moment(self, category: str, earliest: date) -> datetime:
-        """A day of the window from `earliest` on, then an hour of the category's day."""
-        return self.at(self.day(earliest, category), category)
 
 
 def _day_weight(day: datetime, week: list[float], category: str | None) -> float:

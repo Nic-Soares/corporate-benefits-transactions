@@ -238,6 +238,10 @@ fraud:
     card_not_present: 0.30          # brand card's open wallet drained online
     intercepted_card: 0.15          # new card used before the cardholder gets it, in another state
     point_of_compromise: 0.20       # cards skimmed at one shop, cloned stripe used in another state
+  # point_of_compromise: the days a shop's skimmer works, and the days from a
+  # card's visit to the use of its clone
+  skimming_days: 14
+  clone_use_days: {min: 3, max: 15}
   # Share of approved fraud the cardholder disputes
   report_ratio: 0.85
   # Legit approved purchases disputed by mistake or bad faith, per fraud dispute
