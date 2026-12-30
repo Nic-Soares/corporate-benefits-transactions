@@ -237,6 +237,7 @@ class TransactionGenerator:
             "id": fake.new_id("tx"),
             "card_id": card["id"],
             "card_wallet_id": None,
+            "intended_card_wallet_id": None,
             "transaction_type": "withdrawal" if CATEGORIES[category].get("atm") else "purchase",
             "wallet_option": self._option(category, card, wallet),
             "establishment_id": terminal["establishment_id"],

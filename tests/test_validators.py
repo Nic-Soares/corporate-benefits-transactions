@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 
 from src.simulation.balance import credit, debit
+from src.simulation.simulator import TransactionSimulator
 from src.table import Table, find_all, find_one
 from src.validators.balance_validators import (
     validate_current_balance,
@@ -333,6 +334,117 @@ def test_route_withdrawal(tx, brand_tx, route):
     assert route(brand_tx | cash) == PASS | {"card_wallet_id": "cw_7"}
     # no withdrawal on the proprietary network
     assert route(tx | cash) == declined("57", "withdrawal_not_allowed")
+
+
+# --- the intended wallet ---------------------------------------------------
+
+
+@pytest.fixture
+def authorize(data):
+    """The issuer's whole answer: (decline reason, wallet charged, wallet intended)."""
+
+    def run(transaction, **tables):
+        world = {"transaction_modalities": data["modalities"]} | data | tables
+        world["establishments"] = world["establishments"].with_columns(category=pl.lit("any"))
+        tx = TransactionSimulator(world).authorize(
+            transaction | {"card_wallet_id": None, "decline_reason": None}
+        )
+        return tx["decline_reason"], tx["card_wallet_id"], tx["intended_card_wallet_id"]
+
+    return run
+
+
+WRONG_PIN = {"capture_type": "CHIP", "pin_status": "wrong"}
+
+
+def with_wallets(data, **changes):
+    """The card wallets with the status of some changed, or without them (None)."""
+    df = data["card_wallets"].filter(
+        ~pl.col("id").is_in([id_ for id_, status in changes.items() if status is None])
+    )
+    statuses = {id_: status for id_, status in changes.items() if status}
+    new = pl.col("id").replace_strict(statuses, default=None, return_dtype=pl.String)
+    return df.with_columns(status=pl.coalesce(new, "status"))
+
+
+def test_intended_is_the_wallet_charged(tx, brand_tx, authorize):
+    assert authorize(tx) == (None, "cw_1", "cw_1")
+    assert authorize(brand_tx) == (None, "cw_7", "cw_7")
+    assert authorize(tx | {"amount": 600.0}) == ("insufficient_balance", "cw_1", "cw_1")
+    # declined after the routing, by a limit
+    assert authorize(tx | {"amount": 150.0}) == ("daily_limit_exceeded", "cw_1", "cw_1")
+
+
+def test_intended_on_a_wrong_pin(tx, authorize):
+    assert authorize(tx | WRONG_PIN) == ("wrong_pin", None, "cw_1")
+    # the only FOOD wallet, though a restaurant wouldn't take it
+    assert authorize(tx | WRONG_PIN | {"wallet_option": "FOOD"}) == ("wrong_pin", None, "cw_2")
+
+
+def test_intended_on_a_status_decline(tx, authorize):
+    closed = tx | {"establishment_id": "est_closed", "wallet_option": "FOOD"}
+    assert authorize(closed) == ("establishment_terminated", None, "cw_2")
+    maintenance = tx | {"terminal_id": "term_tef"}
+    assert authorize(maintenance) == ("terminal_maintenance", None, "cw_1")
+
+
+def test_intended_under_others(tx, data, authorize):
+    others = tx | {"wallet_option": "OTHERS"}
+    # GIFT suspended and PREMIUM disabled: either could be it
+    assert authorize(others) == ("card_wallet_inactive", None, None)
+    # GIFT alone is active; the restaurant doesn't take it, but it was the one
+    gift = with_wallets(data, cw_3="active")
+    assert authorize(others, card_wallets=gift) == ("wallet_not_accepted_at_cnae", None, "cw_3")
+    # both active, neither taken here
+    wallets = data["wallets"].with_columns(active=True)
+    assert authorize(others, card_wallets=gift, wallets=wallets) == (
+        "wallet_not_accepted_at_cnae",
+        None,
+        None,
+    )
+    # both active, one taken here: the routing tells them apart, even on a wrong PIN
+    takes_gift = pl.DataFrame({"cnae_code": ["5611201"], "wallet_id": ["GIFT"], "active": [True]})
+    tables = {"card_wallets": gift, "wallets": wallets, "cnae_wallets": takes_gift}
+    assert authorize(others | WRONG_PIN, **tables) == ("wrong_pin", None, "cw_3")
+
+
+def test_intended_on_a_brand(brand_tx, data, authorize):
+    # accepted MCC: MEAL first, GIFT when MEAL can't pay, MEAL when none can
+    small = brand_tx | WRONG_PIN | {"amount": 10.0}
+    assert authorize(small) == ("wrong_pin", None, "cw_4")
+    assert authorize(brand_tx | WRONG_PIN) == ("wrong_pin", None, "cw_7")
+    assert authorize(brand_tx | WRONG_PIN | {"amount": 5000.0}) == ("wrong_pin", None, "cw_4")
+    # an MCC the brand doesn't accept: GIFT, the open wallet, takes any
+    refused = brand_tx | {"establishment_id": "est_atm"}
+    assert authorize(refused) == ("mcc_not_accepted_by_brand", None, "cw_7")
+    # without GIFT several wallets are left and none takes it; with MEAL alone it is MEAL
+    no_gift = with_wallets(data, cw_7=None)
+    assert authorize(refused, card_wallets=no_gift)[2] is None
+    only_meal = with_wallets(data, cw_5=None, cw_6=None, cw_7=None)
+    assert authorize(refused, card_wallets=only_meal)[2] == "cw_4"
+
+
+def test_intended_when_the_wallet_is_inactive(tx, data, authorize):
+    suspended = with_wallets(data, cw_1="suspended")
+    assert authorize(tx, card_wallets=suspended) == ("card_wallet_inactive", None, "cw_1")
+    later = data["card_wallets"].with_columns(activation_date=tx["date"].date() + timedelta(days=1))
+    assert authorize(tx, card_wallets=later) == ("card_wallet_inactive", None, "cw_1")
+
+
+def test_intended_when_the_card_lacks_the_wallet(tx, authorize):
+    food = tx | {"card_id": "card_meal", "wallet_option": "FOOD"}
+    assert authorize(food) == ("wallet_not_on_card", None, None)
+    assert authorize(food | WRONG_PIN) == ("wrong_pin", None, None)
+
+
+def test_intended_on_a_withdrawal(tx, brand_tx, data, authorize):
+    cash = {"transaction_type": "withdrawal", "establishment_id": "est_atm", "amount": 200.0}
+    assert authorize(brand_tx | cash | WRONG_PIN) == ("wrong_pin", None, "cw_7")
+    # GIFT is the only one it can come from, even suspended
+    suspended = with_wallets(data, cw_7="suspended")
+    assert authorize(brand_tx | cash | WRONG_PIN, card_wallets=suspended)[2] == "cw_7"
+    # no withdrawal on the proprietary network
+    assert authorize(tx | cash) == ("withdrawal_not_allowed", None, None)
 
 
 # --- balance and limits ---------------------------------------------------

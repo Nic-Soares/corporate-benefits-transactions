@@ -197,6 +197,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   id VARCHAR PRIMARY KEY,
   card_id VARCHAR NOT NULL,
   card_wallet_id VARCHAR,
+  intended_card_wallet_id VARCHAR,
   transaction_type VARCHAR NOT NULL,
   wallet_option VARCHAR,
   establishment_id VARCHAR NOT NULL,
@@ -217,6 +218,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   updated_at TIMESTAMP,
   FOREIGN KEY (card_id) REFERENCES cards(id),
   FOREIGN KEY (card_wallet_id) REFERENCES card_wallets(id),
+  FOREIGN KEY (intended_card_wallet_id) REFERENCES card_wallets(id),
   FOREIGN KEY (establishment_id) REFERENCES establishments(id),
   FOREIGN KEY (terminal_id) REFERENCES terminals(id),
   FOREIGN KEY (response_code) REFERENCES response_codes(id),
@@ -226,6 +228,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 COMMENT ON COLUMN card_wallets.monthly_credit IS 'Benefit credited on the credit day each month (synthetic)';
 COMMENT ON COLUMN card_wallets.daily_count_limit IS 'Purchases per day on the wallet; 0 = no limit';
 COMMENT ON COLUMN transactions.card_wallet_id IS 'Wallet of the card charged, routed by the issuer; NULL when no wallet could be routed';
+COMMENT ON COLUMN transactions.intended_card_wallet_id IS 'Wallet of the card the attempt was going to, whatever declined it; NULL when the routing leaves none or several';
 COMMENT ON COLUMN transactions.transaction_type IS 'purchase, withdrawal or reversal';
 COMMENT ON COLUMN transactions.related_transaction_id IS 'A reversal points to the purchase it undoes';
 COMMENT ON COLUMN transactions.is_fraud IS 'Ground truth: made by someone other than the cardholder';
@@ -286,6 +289,7 @@ CREATE INDEX IF NOT EXISTS idx_terminals_acquirer_id ON terminals(acquirer_id);
 
 CREATE INDEX IF NOT EXISTS idx_transactions_card_id ON transactions(card_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_card_wallet_id ON transactions(card_wallet_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_intended_card_wallet_id ON transactions(intended_card_wallet_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_establishment_id ON transactions(establishment_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_terminal_id ON transactions(terminal_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);

@@ -56,6 +56,17 @@ def test_answers(world, transaction_generator, sources):
     assert tx["date"].is_sorted()
 
 
+def test_intended_wallet(world, transaction_generator):
+    tx = simulate(world, transaction_generator).transactions
+    charged = tx.filter(pl.col("card_wallet_id").is_not_null())
+    assert (charged["intended_card_wallet_id"] == charged["card_wallet_id"]).all()
+    early = tx.filter(pl.col("card_wallet_id").is_null())
+    known = early.filter(pl.col("intended_card_wallet_id").is_not_null())
+    assert known.height > 0
+    owner = known.join(world["card_wallets"], left_on="intended_card_wallet_id", right_on="id")
+    assert owner.height == known.height and (owner["card_id"] == owner["card_id_right"]).all()
+
+
 def test_ledger(world, transaction_generator):
     result = simulate(world, transaction_generator)
     history = result.balance_history.sort("card_wallet_id", "sequence_number")
@@ -107,6 +118,8 @@ def test_reversals(world, transaction_generator, monkeypatch):
     assert (originals["transaction_type_o"] == "purchase").all()
     assert (originals["date"] > originals["date_o"]).all()
     assert (originals["amount"] == originals["amount_o"]).all()
+    assert originals["intended_card_wallet_id"].is_not_null().all()
+    assert (originals["intended_card_wallet_id"] == originals["intended_card_wallet_id_o"]).all()
 
 
 def test_gives_up_after_insufficient_balance(world, transaction_generator, monkeypatch):
