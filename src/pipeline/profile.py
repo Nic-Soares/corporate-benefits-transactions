@@ -6,6 +6,8 @@ is off, and writes them all to the quality report.
 
 import math
 from dataclasses import dataclass
+from datetime import timedelta
+from statistics import mean, stdev
 
 import duckdb
 
@@ -165,6 +167,77 @@ def measures(duck: duckdb.DuckDBPyConnection) -> list[Measure]:
                 math.inf,
             )
         )
+    return found + _fraud(duck)
+
+
+def _fraud(duck: duckdb.DuckDBPyConnection) -> list[Measure]:
+    """Fraud follows the calendar and the cards in use, nothing else (ADR-021):
+    no trend, no pull of the recent cards, no pile on the last day. Measured
+    with enough of it (`fraud_min_attempts`): it comes in bursts, and a small
+    dataset's ratios say nothing. The first two leave out the intercepted cards,
+    which follow the cards issued."""
+    enough = PROFILE["fraud_min_attempts"]
+    if _one(duck, f"SELECT count(*) {ATTEMPTS} AND is_fraud") < enough:
+        return []
+    tolerance = PROFILE["fraud_rate_tolerance"]
+    window = """WITH w AS (SELECT min(date)::DATE AS first, max(date)::DATE AS last,
+          ((max(date)::DATE - min(date)::DATE + 1) // 3)::INT AS third FROM fact_transactions),
+        f AS (SELECT date::DATE AS day, card_id, is_fraud FROM fact_transactions
+          WHERE transaction_type <> 'reversal'
+          AND fraud_scenario IS DISTINCT FROM 'intercepted_card')"""
+    # The legit attempts take the calendar out; the cards in use cancel out
+    trend = _one(
+        duck,
+        f"""{window}
+        SELECT (count(*) FILTER (WHERE is_fraud AND day > last - third)
+            / count(*) FILTER (WHERE NOT is_fraud AND day > last - third))
+          / (count(*) FILTER (WHERE is_fraud AND day < first + third)
+            / count(*) FILTER (WHERE NOT is_fraud AND day < first + third)) FROM f, w""",
+    )
+    # In the last third, per day of a card in use
+    recent = _one(
+        duck,
+        f"""{window},
+        d AS (SELECT c.id, c.issue_date >= first AS recent, greatest(0,
+            (CASE WHEN c.status = 'active' THEN last + 1
+             ELSE least(c.status_since, last + 1) END)
+            - greatest(c.issue_date, last - third + 1)) AS days FROM dim_cards c, w),
+        n AS (SELECT card_id, count(*) AS hits FROM f, w
+          WHERE is_fraud AND day > last - third GROUP BY 1)
+        SELECT (sum(hits) FILTER (WHERE recent) / sum(days) FILTER (WHERE recent))
+          / (sum(hits) FILTER (WHERE NOT recent) / sum(days) FILTER (WHERE NOT recent))
+        FROM d LEFT JOIN n ON n.card_id = d.id""",
+    )
+    found = [
+        Measure(name, value, 1 - tolerance, 1 + tolerance)
+        for name, value in [
+            ("fraud ÷ legit attempts, last third ÷ first third", trend),
+            ("fraud per card in use, issued in the window ÷ before", recent),
+        ]
+    ]
+    # The last day against the four weeks before it, on days of its type
+    # (weekend or not), as far as they vary among themselves
+    daily = {
+        day: count
+        for day, count in duck.sql(
+            f"SELECT date::DATE, count(*) FILTER (WHERE is_fraud) {ATTEMPTS} GROUP BY 1"
+        ).fetchall()
+    }
+    last = max(daily)
+    before = [
+        daily.get(day, 0)
+        for day in (last - timedelta(days=d) for d in range(1, 29))
+        if (day.weekday() >= 5) == (last.weekday() >= 5)
+    ]
+    margin = PROFILE["fraud_last_day_tolerance"] + 3 * stdev(before) / mean(before)
+    found.append(
+        Measure(
+            "fraud on the last day ÷ the days like it before",
+            daily[last] / mean(before),
+            max(0.0, round(1 - margin, 2)),
+            round(1 + margin, 2),
+        )
+    )
     return found
 
 

@@ -224,10 +224,19 @@ quality_profile:
   top_fifth_establishments_share: {min: 0.45, max: 0.90}
   # Supermarket attempts on 24 December ÷ an average day (when the window holds it)
   christmas_eve_lift: 1.30
+  # Fraud, on a dataset with at least this many fraud attempts. Its rate at the
+  # end of the window ÷ at the start, and on the cards issued in the window ÷
+  # the others: 1 within this share. The last day ÷ the days like it before: 1
+  # within this share plus three standard deviations of those days
+  fraud_min_attempts: 5000
+  fraud_rate_tolerance: 0.30
+  fraud_last_day_tolerance: 0.25
 
 # =====================================
-# Fraud (read by src/entities/fraud_generator.py). Typologies
-# of the benefits market; every number synthetic.
+# Fraud (read by src/simulation/fraud.py and disputes.py). Typologies
+# of the benefits market; every number synthetic. An incident draws its day
+# first, by the calendar and the cards in use that day: the rate per card in
+# use follows the calendar and nothing else.
 # =====================================
 fraud:
   # Fraud attempts as a share of the legit ones
