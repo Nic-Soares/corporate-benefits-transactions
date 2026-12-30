@@ -24,7 +24,7 @@
 | `EP-13` Layout and developer infrastructure | ✅ Done — merged into `develop` 2026-11-03 (ADR-019) | code, `config/`, `database/`, `.github/` |
 | `EP-14` Approval by wallet | ✅ Done — released as `v1.1.0` 2026-12-30 (ADR-020) | code, `database/`, `docs/`, `kaggle/` |
 | `EP-15` Behaviour per cardholder | 📋 Planned | `src/simulation/`, `config/simulation.yaml`, `src/pipeline/profile.py` |
-| `EP-16` Fraud over time | ✅ Done — `v1.1.1` prepared, not published (ADR-021) | `src/simulation/fraud.py`, `src/entities/`, `src/pipeline/` |
+| `EP-16` Fraud over time | ✅ Done — released as `v1.1.1` 2026-12-30 (ADR-021) | `src/simulation/fraud.py`, `src/entities/`, `src/pipeline/` |
 | `EP-17` Online purchases, antifraud and disputes | 📝 Proposed — waiting for approval (ADR-022) | `src/simulation/`, `src/validators/`, `config/`, `database/` |
 
 ### Git workflow
@@ -694,7 +694,8 @@ The generator draws good marginals, but its events are independent of each other
 - [x] Export: two rules (nothing before the card, the shop or the terminal exists; nothing dated after the window) and three measures in the profile (fraud rate over the window, on recent cards, on the last day)
 - [x] Result (seed 42, a year at scale 4): 6.0 million transactions, 87.7% approved, 0.51% fraud, 93 checks; 98 fraud attempts on the last day against about 110 on the days before it; 82 to 86 fraud attempts a month per 1,000 cards older than the window, first to last month (36 to 67 before)
 - [x] Approved (2026-12-30); version `1.1.1` prepared: a fix, no column changes
-- [ ] Release `v1.1.1`: merge, tag, GitHub Release, Kaggle, and the numbers and charts of `.portfolio/`, still from v1.1.0
+- [x] Release `v1.1.1`: merge, tag, GitHub Release and Kaggle (2026-12-30)
+- [ ] The numbers and charts of `.portfolio/`, still from v1.1.0, and the Kaggle notebook run again on v1.1.1
 
 ---
 
