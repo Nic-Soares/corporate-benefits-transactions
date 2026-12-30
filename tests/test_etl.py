@@ -61,6 +61,8 @@ def test_every_table_is_loaded(olap):
         ("modality_id", "dim_transaction_modalities"),
         ("card_wallet_id", "dim_card_wallets"),
         ("wallet_id", "dim_wallets"),
+        ("intended_card_wallet_id", "dim_card_wallets"),
+        ("intended_wallet_id", "dim_wallets"),
         ("establishment_id", "dim_establishments"),
         ("terminal_id", "dim_terminals"),
         ("acquirer_id", "dim_acquirers"),
