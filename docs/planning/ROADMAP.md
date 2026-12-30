@@ -24,6 +24,8 @@
 | `EP-13` Layout and developer infrastructure | ✅ Done — merged into `develop` 2026-11-03 (ADR-019) | code, `config/`, `database/`, `.github/` |
 | `EP-14` Approval by wallet | ✅ Done — released as `v1.1.0` 2026-12-30 (ADR-020) | code, `database/`, `docs/`, `kaggle/` |
 | `EP-15` Behaviour per cardholder | 📋 Planned | `src/simulation/`, `config/simulation.yaml`, `src/pipeline/profile.py` |
+| `EP-16` Fraud over time | 🔍 In review — branch `fix/ep-16-fraud-dates` (ADR-021) | `src/simulation/fraud.py`, `src/entities/`, `src/pipeline/` |
+| `EP-17` Online purchases, antifraud and disputes | 📝 Proposed — waiting for approval (ADR-022) | `src/simulation/`, `src/validators/`, `config/`, `database/` |
 
 ### Git workflow
 
@@ -676,3 +678,37 @@ The generator draws good marginals, but its events are independent of each other
 
 ### ST-15.4 — Wrong PINs per cardholder
 - [ ] Each cardholder has their own chance of a wrong PIN (beta-binomial) around `wrong_pin_ratio`
+
+---
+
+## EP-16 — Fraud over time
+
+**Dependencies:** `EP-14`. **Size:** S. Found while building a dashboard on v1.1.0.
+
+### ST-16.1 — The day first, then the victim (ADR-021)
+- [x] Measured on v1.1.0: 668 fraud attempts on the last day (the next day has 291); 984 fraud attempts in the first month and 7,460 in the last, with 1.7× the attempts; 383 before the card's issue and 941 before the terminal's installation; 1,631 cards issued on the reference day, after the window
+- [x] An incident draws its day by the calendar and the cards in use, then a card and terminals that exist by then; a victim is a card in use that day, whatever its status today
+- [x] The same cause on the old cards, through the terminals: with every terminal installed before the window, their rate stops rising
+- [x] A shop's skimmer works for two weeks (`fraud.skimming_days`), not all year
+- [x] Nothing dated after the window: `today` in the date ranges is its last day; cards and terminals due later are left out
+- [x] Export: two rules (nothing before the card, the shop or the terminal exists; nothing dated after the window) and three measures in the profile (fraud rate over the window, on recent cards, on the last day)
+- [x] Result (seed 42, a year at scale 4): 6.0 million transactions, 87.7% approved, 0.51% fraud, 93 checks; 98 fraud attempts on the last day against about 110 on the days before it; 82 to 86 fraud attempts a month per 1,000 cards older than the window, first to last month (36 to 67 before)
+- [ ] Release: the dataset regenerated, a new version
+
+---
+
+## EP-17 — Online purchases, antifraud and disputes
+
+**Dependencies:** `EP-16`; ships with `EP-15` in one dataset version. **Size:** L. **Proposed, not approved:** [ADR-022](../adr/022-online-antifraud-disputes.md) has the evidence, the columns and the numbers.
+
+`EP-15` keeps the usual ticket, the retry after a decline and the wrong PINs. This epic uses them: technical declines (`ST-17.5`) add reasons to the retry of `ST-15.3`, and the issuer's suspicion (`ST-17.2`) reads the usual ticket of `ST-15.2`. Order: `ST-15.1`, `ST-17.1`, `ST-17.3`, `ST-15.2` to `ST-15.4`, then the rest.
+
+- [ ] `ST-17.1` — Online purchases: a share per category, the online CNAEs accepted on the proprietary network
+- [ ] `ST-17.2` — Suspected fraud (`59`), a block after it and `fact_card_blocks`
+- [ ] `ST-17.3` — Fraud at places in use, as the legit attempts
+- [ ] `ST-17.4` — `fact_disputes`: dates, status, outcome, amount recovered
+- [ ] `ST-17.5` — Technical declines (`91`, `96`) and short outages
+- [ ] `ST-17.6` — Magnetic stripe falling along the window
+- [ ] `ST-17.7` — Daily limits closer to the use
+- [ ] `ST-17.8` — Twelve or twenty-four months (decision)
+- [ ] `ST-17.9` — The number of cards grows by a configured rate (decision)
