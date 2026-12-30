@@ -16,7 +16,7 @@ from pathlib import Path
 import duckdb
 import yaml
 
-from src.config import load_simulation
+from src.config import load_authorization, load_simulation
 from src.pipeline import profile, provenance
 from src.pipeline.etl import OLAP_DIR, OLAP_FILE, OLAP_TABLES, ROOT
 
@@ -44,6 +44,8 @@ FOREIGN_KEYS = [
     ("fact_transactions", "modality_id", "dim_transaction_modalities"),
     ("fact_transactions", "card_wallet_id", "dim_card_wallets"),
     ("fact_transactions", "wallet_id", "dim_wallets"),
+    ("fact_transactions", "intended_card_wallet_id", "dim_card_wallets"),
+    ("fact_transactions", "intended_wallet_id", "dim_wallets"),
     ("fact_transactions", "establishment_id", "dim_establishments"),
     ("fact_transactions", "terminal_id", "dim_terminals"),
     ("fact_transactions", "acquirer_id", "dim_acquirers"),
@@ -65,6 +67,14 @@ FOREIGN_KEYS = [
     ("ref_program_wallets", "wallet_id", "dim_wallets"),
 ]
 
+# (option on the terminal, wallet) pairs of the proprietary network, as SQL values
+_OPTIONS = load_authorization()["business_rules_validations"]["wallet_routing"][
+    "proprietary_options"
+]
+OPTION_WALLETS = ", ".join(
+    f"('{option}', '{wallet}')" for option, wallets in _OPTIONS.items() for wallet in wallets
+)
+
 # Rules the data must follow: a query counting the rows that break each one
 RULES = {
     "cards hold only wallets their program allows": """
@@ -74,6 +84,20 @@ RULES = {
     "declines for balance name the wallet": """
         SELECT count(*) FROM fact_transactions
         WHERE decline_reason = 'insufficient_balance' AND card_wallet_id IS NULL""",
+    "the intended wallet is the charged one when there is one": """
+        SELECT count(*) FROM fact_transactions WHERE card_wallet_id IS NOT NULL
+        AND (intended_card_wallet_id IS DISTINCT FROM card_wallet_id
+             OR intended_wallet_id IS DISTINCT FROM wallet_id)""",
+    "the intended wallet belongs to the card": """
+        SELECT count(*) FROM fact_transactions f
+        JOIN dim_card_wallets w ON w.id = f.intended_card_wallet_id
+        WHERE w.card_id <> f.card_id""",
+    "the intended wallet is in the option picked on the terminal": f"""
+        SELECT count(*) FROM fact_transactions f
+        JOIN dim_transaction_modalities m ON m.id = f.modality_id
+        WHERE m.type = 'proprietary_network' AND f.intended_wallet_id IS NOT NULL
+        AND (f.wallet_option IS NULL
+             OR (f.wallet_option, f.intended_wallet_id) NOT IN (VALUES {OPTION_WALLETS}))""",
     "approved attempts have an authorization code and a wallet": """
         SELECT count(*) FROM fact_transactions WHERE response_code = '00'
         AND (authorization_code IS NULL OR card_wallet_id IS NULL)""",

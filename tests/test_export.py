@@ -115,6 +115,38 @@ def test_a_broken_dataset_is_not_exported(olap_file, lenient, tmp_path):
     assert not (tmp_path / "out").exists()
 
 
+@pytest.mark.parametrize(
+    ("check", "change"),
+    [
+        (
+            "the intended wallet is the charged one when there is one",
+            "SET intended_card_wallet_id = NULL WHERE id = "
+            "(SELECT min(id) FROM fact_transactions WHERE card_wallet_id IS NOT NULL)",
+        ),
+        (
+            "the intended wallet belongs to the card",
+            "SET intended_card_wallet_id = (SELECT min(w.id) FROM dim_card_wallets w "
+            "WHERE w.card_id <> fact_transactions.card_id) "
+            "WHERE id = (SELECT min(id) FROM fact_transactions)",
+        ),
+        (
+            "the intended wallet is in the option picked on the terminal",
+            "SET intended_wallet_id = 'GIFT' WHERE id = "
+            "(SELECT min(id) FROM fact_transactions WHERE wallet_option = 'MEAL')",
+        ),
+    ],
+)
+def test_intended_wallet_rules(olap_file, tmp_path, check, change):
+    """Each rule holds on the simulated data and catches a row that breaks it."""
+    broken = tmp_path / "broken.duckdb"
+    broken.write_bytes(olap_file.read_bytes())
+    with duckdb.connect(str(broken)) as duck:
+        query = export.RULES[check]
+        assert duck.sql(query).fetchall()[0][0] == 0
+        duck.execute(f"UPDATE fact_transactions {change}")
+        assert duck.sql(query).fetchall()[0][0] == 1
+
+
 def test_rates_are_checked(olap_file, monkeypatch):
     monkeypatch.setattr(export, "FRAUD_SHARE", (0.5, 0.9))
     with duckdb.connect(str(olap_file), read_only=True) as duck:
