@@ -6,8 +6,9 @@ left in the month, on the activation day. Some employers add a one-off
 year-end credit (`seasons.year_end_credit`). Each attempt goes
 through the validators in `authorization.yaml → validation_order`; the
 first failure declines it with its ISO code and reason, an approval debits the
-routed card wallet. The daily amount, daily count and monthly amount of each
-wallet are tracked for the limits.
+routed card wallet. A decline before the routing still records the wallet the
+attempt was going to (`intended_card_wallet_id`). The daily amount, daily count
+and monthly amount of each wallet are tracked for the limits.
 """
 
 import calendar
@@ -133,15 +134,7 @@ class TransactionSimulator:
                 lambda tx: business.validate_mcc_brand(
                     tx, db["cards"], db["establishments"], db["mcc_modalities"]
                 ),
-                lambda tx: business.route_wallet(
-                    tx,
-                    db["cards"],
-                    db["establishments"],
-                    t.card_wallets,
-                    db["wallets"],
-                    db["cnae_wallets"],
-                    db["mcc_wallets"],
-                ),
+                lambda tx: business.route_wallet(tx, *t._routing_tables()),
             ],
             "balance_and_limits_validations": [
                 lambda tx: balance.validate_current_balance(tx, t.card_wallets),
@@ -159,6 +152,22 @@ class TransactionSimulator:
                 lambda tx: infrastructure.validate_capture_type_support(tx, db["terminals"])
             ],
         }
+
+    def _routing_tables(self) -> tuple[Table, ...]:
+        """The tables the wallet routing reads, in the order it takes them."""
+        db = self.lookup
+        return (
+            db["cards"],
+            db["establishments"],
+            self.card_wallets,
+            db["wallets"],
+            db["cnae_wallets"],
+            db["mcc_wallets"],
+        )
+
+    def _intended(self, tx: dict[str, Any]) -> str | None:
+        """The wallet an attempt declined before the routing was going to."""
+        return business.intended_wallet(tx, *self._routing_tables())
 
     @staticmethod
     def _day(tx: dict) -> tuple[str, date]:
@@ -178,9 +187,11 @@ class TransactionSimulator:
                 if not result["passed"]:
                     tx["response_code"] = result["error_code"]
                     tx["decline_reason"] = result["reason"]
+                    tx["intended_card_wallet_id"] = tx["card_wallet_id"] or self._intended(tx)
                     return tx
 
         tx["response_code"] = APPROVED
+        tx["intended_card_wallet_id"] = tx["card_wallet_id"]
         tx["authorization_code"] = authorization_code()
         self.history.append(debit(self.card_wallets, tx))
         self.daily_amount[self._day(tx)] += tx["amount"]
@@ -262,7 +273,8 @@ class TransactionSimulator:
         return tx["card_id"], tx["wallet_option"] or self.category_of[tx["establishment_id"]]
 
     def reverse(self, original: dict[str, Any], moment: datetime) -> dict[str, Any]:
-        """A reversal of an approved purchase: its own row, pointing to the original."""
+        """A reversal of an approved purchase: its own row, pointing to the original,
+        with the same wallets (charged and intended)."""
         reversal = original | {
             "id": fake.new_id("tx"),
             "transaction_type": "reversal",

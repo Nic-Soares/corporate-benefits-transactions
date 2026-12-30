@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS fact_transactions (
   modality_id VARCHAR NOT NULL,
   card_wallet_id VARCHAR,
   wallet_id VARCHAR,
+  intended_card_wallet_id VARCHAR,
+  intended_wallet_id VARCHAR,
   transaction_type VARCHAR NOT NULL,
   wallet_option VARCHAR,
   establishment_id VARCHAR NOT NULL,
@@ -59,6 +61,7 @@ CREATE INDEX IF NOT EXISTS idx_ft_establishment_id ON fact_transactions(establis
 CREATE INDEX IF NOT EXISTS idx_ft_terminal_id ON fact_transactions(terminal_id);
 CREATE INDEX IF NOT EXISTS idx_ft_program_id ON fact_transactions(program_id);
 CREATE INDEX IF NOT EXISTS idx_ft_wallet_id ON fact_transactions(wallet_id);
+CREATE INDEX IF NOT EXISTS idx_ft_intended_wallet_id ON fact_transactions(intended_wallet_id);
 CREATE INDEX IF NOT EXISTS idx_ft_response_code ON fact_transactions(response_code);
 CREATE INDEX IF NOT EXISTS idx_ft_company_id ON fact_transactions(company_id);
 CREATE INDEX IF NOT EXISTS idx_fbm_card_wallet_id ON fact_balance_movements(card_wallet_id);

@@ -66,6 +66,7 @@ SELECT
   t.id, t.related_transaction_id,
   t.card_id, c.cardholder_id, h.company_id, c.program_id, c.modality_id,
   t.card_wallet_id, cw.wallet_id,
+  t.intended_card_wallet_id, iw.wallet_id AS intended_wallet_id,
   t.transaction_type, t.wallet_option,
   t.establishment_id, t.terminal_id, tm.acquirer_id,
   t.amount, t.date, t.capture_type, t.pin_status,
@@ -77,6 +78,7 @@ JOIN stg_cards c ON c.id = t.card_id
 JOIN stg_cardholders h ON h.id = c.cardholder_id
 JOIN stg_terminals tm ON tm.id = t.terminal_id
 LEFT JOIN stg_card_wallets cw ON cw.id = t.card_wallet_id
+LEFT JOIN stg_card_wallets iw ON iw.id = t.intended_card_wallet_id
 LEFT JOIN stg_response_codes rc ON rc.id = t.response_code;
 
 INSERT INTO fact_balance_movements BY NAME

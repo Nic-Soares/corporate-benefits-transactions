@@ -218,7 +218,7 @@
         },
         {
           "type": "paragraph",
-          "text": "The export refuses to write a broken dataset. **83 checks** run first: unique ids, every key resolves, the ledger chains, no balance goes negative, no approval on a record that wasn't active that day — and a **statistical profile** compared with ranges in the config:"
+          "text": "The export refuses to write a broken dataset. **88 checks** run first: unique ids, every key resolves, the ledger chains, no balance goes negative, no approval on a record that wasn't active that day — and a **statistical profile** compared with ranges in the config:"
         },
         {
           "type": "table",

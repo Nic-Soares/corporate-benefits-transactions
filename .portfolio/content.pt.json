@@ -218,7 +218,7 @@
         },
         {
           "type": "paragraph",
-          "text": "O export se recusa a gravar um dataset quebrado. Antes rodam **83 checagens**: ids únicos, toda chave resolvida, o razão encadeado, nenhum saldo negativo, nenhuma aprovação em registro que não estava ativo no dia — e um **perfil estatístico** comparado com faixas do config:"
+          "text": "O export se recusa a gravar um dataset quebrado. Antes rodam **88 checagens**: ids únicos, toda chave resolvida, o razão encadeado, nenhum saldo negativo, nenhuma aprovação em registro que não estava ativo no dia — e um **perfil estatístico** comparado com faixas do config:"
         },
         {
           "type": "table",

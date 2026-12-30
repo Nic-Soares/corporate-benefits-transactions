@@ -23,7 +23,7 @@ One simulated year, **September 2025 to August 2026**, as a star schema in Parqu
 
 Also included: `fact_transactions_sample.csv` (10,000 random rows of the transactions, to look at without loading the whole fact; read `response_code` as text, `00` is approved), `data_dictionary.md` (every column described), `quality_report.md` (the checks the data passed) and `dataset_metadata.json` (seed, window, code version, row counts).
 
-Key columns of `fact_transactions`: `amount` (BRL), `date`, `response_code` (`00` = approved), `decline_reason` (e.g. `insufficient_balance`, `wallet_not_accepted_at_cnae`, `wrong_pin`), `wallet_id` (the wallet the issuer charged), `capture_type`, `is_fraud`, `fraud_scenario` and `disputed`. The ids join every table; there is no CPF, CNPJ, card number or person name.
+Key columns of `fact_transactions`: `amount` (BRL), `date`, `response_code` (`00` = approved), `decline_reason` (e.g. `insufficient_balance`, `wallet_not_accepted_at_cnae`, `wrong_pin`), `wallet_id` (the wallet the issuer charged; empty when the decline came before one was chosen), `intended_wallet_id` (the wallet the attempt was going to; use it for approval by wallet), `capture_type`, `is_fraud`, `fraud_scenario` and `disputed`. The ids join every table; there is no CPF, CNPJ, card number or person name.
 
 ## What the data looks like
 
@@ -35,7 +35,7 @@ Key columns of `fact_transactions`: `amount` (BRL), `date`, `response_code` (`00
 
 ## How it was made
 
-An open-source pipeline (Python, Polars, PostgreSQL, DuckDB) generates the world, simulates the attempts month by month in time order — balances move, daily limits count, reversals come later — and exports only if 83 quality checks and a statistical profile pass. The same seed reproduces the same dataset: [github.com/Nic-Soares/corporate-benefits-transactions](https://github.com/Nic-Soares/corporate-benefits-transactions).
+An open-source pipeline (Python, Polars, PostgreSQL, DuckDB) generates the world, simulates the attempts month by month in time order — balances move, daily limits count, reversals come later — and exports only if 88 quality checks and a statistical profile pass. The same seed reproduces the same dataset: [github.com/Nic-Soares/corporate-benefits-transactions](https://github.com/Nic-Soares/corporate-benefits-transactions).
 
 The reference data is public — IBGE (CNAE, municipalities, population, municipal GDP) and the public MCC list. Every weight, balance, limit, ticket and acceptance rule is synthetic, shaped after how the Brazilian benefits market works, not taken from any company's data.
 
@@ -44,6 +44,7 @@ The reference data is public — IBGE (CNAE, municipalities, population, municip
 - **Synthetic rates.** Approval, decline mix, tickets and fraud share have a realistic shape but are not statistics of the real market; don't draw conclusions about it from them.
 - **Snapshot dimensions.** Each record carries its current status and the day it began (`status_since`; active before that day), not a full history of changes.
 - **One fact for attempts and reversals.** Reversals are rows of `fact_transactions` with `transaction_type = 'reversal'`, pointing to the purchase they undo; filter them out for attempt-level rates.
+- **Intended wallet.** `intended_wallet_id` is inferred by the issuer's routing, not observed; it stays empty when several wallets of the card were possible, so a few declines still have no wallet.
 - **Simplified world.** Acceptance rules, fraud scenarios and the calendar follow how the market works in broad strokes; acquirer integrations, chargebacks, fees and settlement are out of scope.
 
 ## Ideas
@@ -57,4 +58,4 @@ The reference data is public — IBGE (CNAE, municipalities, population, municip
 
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, including commercially, crediting:
 
-> Nicolas Santos, *Brazilian Benefit-Card Transactions (synthetic)*, v1.0.0, 2026. https://github.com/Nic-Soares/corporate-benefits-transactions
+> Nicolas Santos, *Brazilian Benefit-Card Transactions (synthetic)*, v1.1.0, 2026. https://github.com/Nic-Soares/corporate-benefits-transactions

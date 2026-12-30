@@ -218,7 +218,7 @@
         },
         {
           "type": "paragraph",
-          "text": "El export se niega a escribir un dataset roto. Antes corren **83 controles**: ids únicos, toda clave resuelta, el libro encadenado, ningún saldo negativo, ninguna aprobación sobre un registro que no estaba activo ese día — y un **perfil estadístico** comparado con rangos del config:"
+          "text": "El export se niega a escribir un dataset roto. Antes corren **88 controles**: ids únicos, toda clave resuelta, el libro encadenado, ningún saldo negativo, ninguna aprobación sobre un registro que no estaba activo ese día — y un **perfil estadístico** comparado con rangos del config:"
         },
         {
           "type": "table",

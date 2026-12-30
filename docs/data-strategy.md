@@ -72,7 +72,7 @@ establishments               category by weight → a CNAE of it → the MCC of 
 
 | Table | Content |
 |---|---|
-| `transactions` | Every attempt (purchase, withdrawal) and its answer: option picked on the terminal, card wallet charged, capture, `pin_status`, `nsu`, ISO `response_code`, `decline_reason`, `authorization_code` when approved; reversals point to their purchase (`related_transaction_id`) |
+| `transactions` | Every attempt (purchase, withdrawal) and its answer: option picked on the terminal, card wallet charged, card wallet intended, capture, `pin_status`, `nsu`, ISO `response_code`, `decline_reason`, `authorization_code` when approved; reversals point to their purchase (`related_transaction_id`) |
 | `balance_history` | Every balance movement: monthly `credit`, `purchase` and `withdrawal` debits, `reversal` refunds (`src/simulation/balance.py`) |
 
 `TransactionGenerator` (`src/simulation/generator.py`) draws each attempt from `simulation.yaml → usage_patterns`. Spending follows the credit: each active wallet of a card makes about *monthly credit × the cardholder's spending ratio ÷ the average ticket where the wallet is used* attempts a month (`spend_profile`: most cardholders spend 80–100%, a tenth are savers; inactive cards and cardholders rarely buy). An attempt takes a wallet by that weight, a kind of place that wallet is used at (now and then any place), a popular shop's terminal, a day weighted by the category's week, the day of month and the calendar (`seasonality`: a weight per month, national holidays taking the category's Saturday, the eve of a holiday, Christmas Eve, New Year's Eve and Black Friday — `src/simulation/seasons.py` — and an intensity each month draws, so months approve between about 85% and 90%), an hour from the category's curve, a log-normal ticket, a capture the terminal and card take, and, on the proprietary network, the option picked on the terminal (now and then the wrong one). In-person purchases happen mostly in the cardholder's city (`local_purchase_ratio`). A share of the employers gives a one-off year-end credit (`simulation.year_end_credit`, a Christmas basket on the FOOD wallet on 10 December), spent over the following month. `FraudGenerator` adds fraud incidents (about 0.5% of the attempts) by scenario — [`fraud-scenarios.md`](fraud-scenarios.md).
@@ -99,7 +99,7 @@ The public sources (CNAE, municipalities and population from IBGE, the MCC list)
 |---|---|---|
 | `dim_*` (10) | one row per wallet, program, network, acquirer, company, cardholder, card, card wallet, establishment, terminal | the OLTP table of the same name; no CPF or card number hashes |
 | `dim_card_wallets` | one row per wallet of a card | `card_wallets`; `final_balance` is the balance at the end of the simulation |
-| `fact_transactions` | one row per attempt | `transactions`, with the cardholder, company, program, network (`modality_id`), wallet, acquirer and response message joined in |
+| `fact_transactions` | one row per attempt | `transactions`, with the cardholder, company, program, network (`modality_id`), wallet (charged and intended), acquirer and response message joined in |
 | `fact_balance_movements` | one row per balance movement | `balance_history`, with the card and wallet |
 
 Views in `04_views.sql`: approval per program and network, declines per code and reason, ticket per category, fraud per scenario, daily volume, wallet flows per month.
