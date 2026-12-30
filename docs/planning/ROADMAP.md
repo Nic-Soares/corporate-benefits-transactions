@@ -22,7 +22,7 @@
 | `EP-11` Kaggle release | ✅ Done — public 2026-11-03 | Kaggle |
 | `EP-12` Architecture review: a coherent dataset at volume | ✅ Done — merged into `develop` 2026-11-03 |
 | `EP-13` Layout and developer infrastructure | ✅ Done — merged into `develop` 2026-11-03 (ADR-019) | code, `config/`, `database/`, `.github/` |
-| `EP-14` Approval by wallet | 🔄 Merged into `develop` 2026-12-30 (ADR-020); release `v1.1.0` pending | code, `database/`, `docs/`, `kaggle/` |
+| `EP-14` Approval by wallet | ✅ Done — released as `v1.1.0` 2026-12-30 (ADR-020) | code, `database/`, `docs/`, `kaggle/` |
 | `EP-15` Behaviour per cardholder | 📋 Planned | `src/simulation/`, `config/simulation.yaml`, `src/pipeline/profile.py` |
 
 ### Git workflow
@@ -641,7 +641,7 @@ Found on the way: `src/adapters/`, an empty folder left by an old commit.
 - [x] `route_wallet` and `intended_wallet` share one walk of the routing; no new random draw
 - [x] Export: two foreign keys and three rules (88 checks on a full dataset)
 - [x] Validated against the files of `v1.0.0`: every old column with the same values
-- [ ] Release `v1.1.0` and the new Kaggle version
+- [x] Release `v1.1.0` and the new Kaggle version (2026-12-30)
 
 ---
 
