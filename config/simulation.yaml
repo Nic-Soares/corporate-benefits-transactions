@@ -80,7 +80,8 @@ generation_settings:
     GIFT:        {monthly_credit: {min: 100.00, max: 600.00},  daily_limit: 0,       monthly_limit: 0, daily_count_limit: 0}
     PREMIUM:     {monthly_credit: {min: 100.00, max: 1000.00}, daily_limit: 0,       monthly_limit: 0, daily_count_limit: 0}
 
-  # Days from a card's issue to the activation of its wallets (no later than today)
+  # Days from a card's issue to the activation of its wallets (within the data:
+  # a card issued in its last days draws from the days left)
   wallet_activation_days: {min: 0, max: 15}
 
   # Balance at the start of the simulation, as a share of the monthly credit
@@ -137,7 +138,9 @@ generation_settings:
     PAG: 0.12
     SAF: 0.04
 
-  # Dates
+  # Dates. "today" is the last day of the data, the eve of the reference day
+  # (--today), where the simulated window ends: nothing is dated after it. A
+  # card or a terminal due later doesn't exist yet
   date_ranges:
     cardholder_admission:
       start: "-10y"
@@ -221,10 +224,19 @@ quality_profile:
   top_fifth_establishments_share: {min: 0.45, max: 0.90}
   # Supermarket attempts on 24 December ÷ an average day (when the window holds it)
   christmas_eve_lift: 1.30
+  # Fraud, on a dataset with at least this many fraud attempts. Its rate at the
+  # end of the window ÷ at the start, and on the cards issued in the window ÷
+  # the others: 1 within this share. The last day ÷ the days like it before: 1
+  # within this share plus three standard deviations of those days
+  fraud_min_attempts: 5000
+  fraud_rate_tolerance: 0.30
+  fraud_last_day_tolerance: 0.25
 
 # =====================================
-# Fraud (read by src/entities/fraud_generator.py). Typologies
-# of the benefits market; every number synthetic.
+# Fraud (read by src/simulation/fraud.py and disputes.py). Typologies
+# of the benefits market; every number synthetic. An incident draws its day
+# first, by the calendar and the cards in use that day: the rate per card in
+# use follows the calendar and nothing else.
 # =====================================
 fraud:
   # Fraud attempts as a share of the legit ones
@@ -235,6 +247,10 @@ fraud:
     card_not_present: 0.30          # brand card's open wallet drained online
     intercepted_card: 0.15          # new card used before the cardholder gets it, in another state
     point_of_compromise: 0.20       # cards skimmed at one shop, cloned stripe used in another state
+  # point_of_compromise: the days a shop's skimmer works, and the days from a
+  # card's visit to the use of its clone
+  skimming_days: 14
+  clone_use_days: {min: 3, max: 15}
   # Share of approved fraud the cardholder disputes
   report_ratio: 0.85
   # Legit approved purchases disputed by mistake or bad faith, per fraud dispute

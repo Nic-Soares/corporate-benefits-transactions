@@ -22,10 +22,11 @@ def draw_program_wallets(program_id: str) -> list[str]:
 
 
 def activation_date(issue_date: date) -> date:
-    """A few days after the issue (`wallet_activation_days`), no later than today."""
+    """A few days after the issue (`wallet_activation_days`), within the data: a
+    card issued in its last days draws from the days left."""
     days = fake.SETTINGS["wallet_activation_days"]
-    delay = timedelta(days=random.randint(days["min"], days["max"]))
-    return min(issue_date + delay, fake.reference_date)
+    latest = min(days["max"], (fake.last_day() - issue_date).days)
+    return issue_date + timedelta(days=random.randint(min(days["min"], latest), latest))
 
 
 def generate_card_wallets(cards_df: pl.DataFrame, cardholders_df: pl.DataFrame) -> pl.DataFrame:

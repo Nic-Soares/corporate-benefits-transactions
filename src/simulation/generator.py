@@ -10,7 +10,7 @@ routes the wallet and answers later (`simulator`).
 import random
 from array import array
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import datetime
 
 import polars as pl
 
@@ -145,10 +145,6 @@ class TransactionGenerator:
             if not weights:  # a virtual card where only a physical one works
                 return "MOBILE_NFC"
         return fake.weighted_key(weights)
-
-    def _moment(self, category: str, earliest: date) -> datetime:
-        """A day of the window from `earliest` on, then an hour of the category's day."""
-        return self.calendar.moment(category, earliest)
 
     def _draw(self) -> tuple[int, int, int]:
         """Who, what kind of place and which day: (slot, category, day) indexes."""

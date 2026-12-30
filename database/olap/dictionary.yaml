@@ -78,7 +78,7 @@ dim_cards:
     status_since: "Date the current status began; the card was active before it (an inactive card never was: since its issue)"
 
 dim_cardholders:
-  description: "Employees who hold the cards. No names or documents."
+  description: "Employees who hold the cards; one hired in the last weeks may have no card yet. No names or documents."
   columns:
     id: "Cardholder id"
     company_id: "Employer (dim_companies)"
@@ -104,7 +104,7 @@ dim_companies:
     registration_date: "Date registered"
 
 dim_establishments:
-  description: "Shops, online businesses and cash machines where cards are used. No CNPJ."
+  description: "Shops, online businesses and cash machines where cards are used; one accredited in the last weeks may have no terminal yet. No CNPJ."
   columns:
     id: "Establishment id"
     name: "Legal name (synthetic)"

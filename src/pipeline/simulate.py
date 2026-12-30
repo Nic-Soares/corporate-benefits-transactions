@@ -46,9 +46,9 @@ def run_simulation(conn: psycopg.Connection, seed: int, today: date, days: int) 
     latest = max(
         tables["cards"]["issue_date"].max(), tables["terminals"]["installation_date"].max()
     )
-    if today < latest:
+    if today <= latest:
         raise SimulationError(
-            f"--today {today} is before the generated data ({latest}); use setup's --today"
+            f"--today {today} is before the generated data ends ({latest}); use setup's --today"
         )
 
     fake.seed(seed, today=today)

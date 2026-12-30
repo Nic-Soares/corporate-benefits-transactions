@@ -8,7 +8,7 @@ import pytest
 from src.entities import fake
 from src.entities.establishments import CATEGORIES
 from src.simulation import disputes
-from src.simulation.fraud import WALLET_CAPTURES, FraudGenerator
+from src.simulation.fraud import WALLET_CAPTURES, FraudGenerator, Victims
 
 TODAY = date(2026, 10, 30)
 
@@ -99,6 +99,101 @@ def test_generate_reaches_the_share(setting):
     attempts = fraud.generate(30)
     assert sum(a["is_fraud"] for a in attempts) >= 30
     assert all(fraud.start <= a["date"] < fraud.end for a in attempts)
+
+
+# --- dates (ADR-021) --------------------------------------------------------
+
+SCENARIOS = list(disputes.FRAUD["scenarios"])
+WINDOW = 180
+
+
+@pytest.fixture(scope="module")
+def growing(build_tables, transaction_generator):
+    """A world where half the cards and the terminals appear during the window,
+    and its fraud: the case where recent records used to pull the fraud."""
+    fake.seed(11, today=TODAY)
+    tables = build_tables()
+    first = TODAY - timedelta(days=WINDOW)
+
+    def spread(df: pl.DataFrame, column: str) -> pl.DataFrame:
+        """Every other row dated in the window, evenly; the others before it."""
+        half = len(df) // 2
+        days = [
+            first + timedelta(days=i // 2 * WINDOW // half) if i % 2 else date(2020, 1, 1)
+            for i in range(len(df))
+        ]
+        # and a few after it, which the fraud must leave alone
+        dates = pl.Series(column, [TODAY if i % 20 == 1 else day for i, day in enumerate(days)])
+        return df.with_columns(dates, status=pl.lit("active"), status_since=dates)
+
+    tables["cards"] = spread(tables["cards"], "issue_date")
+    tables["terminals"] = spread(tables["terminals"], "installation_date")
+    fraud = FraudGenerator(transaction_generator(tables, days_back=WINDOW))
+    attempts = (
+        pl.DataFrame(fraud.generate(12_000))
+        .join(tables["cards"].select(card_id="id", issue="issue_date"), on="card_id")
+        .join(
+            tables["terminals"].select(terminal_id="id", install="installation_date"),
+            on="terminal_id",
+        )
+        .with_columns(day=pl.col("date").dt.date())
+    )
+    return tables, fraud, attempts
+
+
+def test_no_fraud_before_the_card_or_the_terminal(growing):
+    _, _, attempts = growing
+    # a world this small may have no brand card with the open wallet
+    assert set(SCENARIOS) - set(attempts["fraud_scenario"]) <= {"card_not_present"}
+    assert attempts.filter(pl.col("day") < pl.col("issue")).is_empty()
+    assert attempts.filter(pl.col("day") < pl.col("install")).is_empty()
+
+
+def test_the_last_day_is_like_its_neighbours(growing):
+    _, fraud, attempts = growing
+    daily = attempts.filter("is_fraud").group_by("day").len()
+    last = fraud.end.date() - timedelta(days=1)
+    before = daily.filter(pl.col("day").is_between(last - timedelta(days=28), last, closed="left"))
+    today = daily.filter(day=last)["len"].sum()
+    assert before["len"].mean() * 0.4 < today < before["len"].mean() * 1.8
+
+
+def test_every_card_in_use_runs_the_same_risk(growing):
+    """Fraud per card in use: no trend over the window, and no more on the cards
+    issued during it. On the scenario that can hit any card: the others pick
+    among some of them, too few in a world this small."""
+    tables, fraud, attempts = growing
+    issues = tables["cards"]["issue_date"]
+    first, last = fraud.start.date(), fraud.end.date() - timedelta(days=1)
+    rate = {}
+    for name, low, high in [
+        ("start", first, first + timedelta(days=59)),
+        ("end", last - timedelta(days=59), last),
+    ]:
+        days = [low + timedelta(days=i) for i in range((high - low).days + 1)]
+        hits = attempts.filter(
+            pl.col("fraud_scenario") == "account_takeover_wallet",
+            pl.col("day").is_between(low, high),
+        )
+        for cohort, new in [("old", False), ("new", True)]:
+            cards = issues.filter((issues >= first) == new)  # dated after the window: never in use
+            in_use = sum((cards <= day).sum() for day in days)
+            count = hits.filter((pl.col("issue") >= first) == new).height
+            rate[name, cohort] = count / in_use
+    assert 0.75 < rate["end", "old"] / rate["start", "old"] < 1.33
+    assert 0.75 < rate["end", "new"] / rate["end", "old"] < 1.33
+
+
+def test_a_card_out_of_use_is_not_a_victim(growing):
+    """A victim is in use on the day of the incident, whatever its status today."""
+    _, fraud, _ = growing
+    day = fraud.start + timedelta(days=60)
+    card = fraud.any_card.cards[0]
+    blocked = card | {"status": "blocked", "status_since": day.date()}
+    victims = Victims([blocked], [day - timedelta(days=1), day], fraud.g.calendar)
+    assert victims.day() == day - timedelta(days=1)
+    assert victims.draw(day.date()) is None
+    assert victims.draw(day.date() - timedelta(days=1)) == blocked
 
 
 def test_disputes(monkeypatch):

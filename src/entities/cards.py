@@ -31,7 +31,8 @@ class Card:
         issued_from: date | None = None,
     ) -> None:
         """`issued_from`: the cardholder's admission; the card comes a few days after
-        (`card_issue_days_after_admission`), no later than today."""
+        (`card_issue_days_after_admission`), maybe after the last day of the
+        data: `CardGenerator` leaves those out."""
         self.id: str = fake.new_id("card")
         self.cardholder_id: str = cardholder_id
         self.program_id: str = program_id
@@ -41,9 +42,8 @@ class Card:
         self.status: str = fake.status("card")
         delay = fake.SETTINGS["card_issue_days_after_admission"]
         admission = issued_from or fake.date_in_range("cardholder_admission")
-        self.issue_date: date = min(
-            admission + timedelta(days=random.randint(delay["min"], delay["max"])),
-            fake.reference_date,
+        self.issue_date: date = admission + timedelta(
+            days=random.randint(delay["min"], delay["max"])
         )
 
         # Renewed on expiry: the current plastic expires after today
@@ -79,7 +79,9 @@ class CardGenerator:
     """Generates the cards of existing cardholders.
 
     Each company contracts a bundle of programs (`generation_settings.program_bundles`)
-    and each of its cardholders gets one card per program of the bundle.
+    and each of its cardholders gets one card per program of the bundle. A card
+    issued after the last day of the data doesn't exist yet: a cardholder hired
+    in the last weeks may still have none.
     """
 
     def __init__(self, cardholders_df: pl.DataFrame) -> None:
@@ -104,7 +106,7 @@ class CardGenerator:
                 Card(cardholder["id"], program_id, issued_from=cardholder["admission_date"])
                 for program_id in bundles[company_id]
             ]
-        return cards
+        return [card for card in cards if card.issue_date <= fake.last_day()]
 
     def generate_cards_as_dataframe(self) -> pl.DataFrame:
         return pl.DataFrame([card.to_dict() for card in self.generate_cards()])

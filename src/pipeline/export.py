@@ -75,6 +75,21 @@ OPTION_WALLETS = ", ".join(
     f"('{option}', '{wallet}')" for option, wallets in _OPTIONS.items() for wallet in wallets
 )
 
+# (table, date column): none after the last day of the window (ADR-021)
+DATES = [
+    ("dim_companies", "registration_date"),
+    ("dim_cardholders", "admission_date"),
+    ("dim_cardholders", "status_since"),
+    ("dim_cards", "issue_date"),
+    ("dim_cards", "status_since"),
+    ("dim_card_wallets", "activation_date"),
+    ("dim_card_wallets", "status_since"),
+    ("dim_establishments", "accreditation_date"),
+    ("dim_establishments", "status_since"),
+    ("dim_terminals", "installation_date"),
+    ("dim_terminals", "status_since"),
+]
+
 # Rules the data must follow: a query counting the rows that break each one
 RULES = {
     "cards hold only wallets their program allows": """
@@ -132,6 +147,16 @@ RULES = {
           OR (e.status <> 'active' AND f.date::DATE >= e.status_since)
           OR (t.status <> 'active' AND f.date::DATE >= t.status_since)
           OR (w.status <> 'active' AND f.date::DATE >= w.status_since))""",
+    "no attempt before the card, the shop or the terminal exists": """
+        SELECT count(*) FROM fact_transactions f
+        JOIN dim_cards c ON c.id = f.card_id
+        JOIN dim_establishments e ON e.id = f.establishment_id
+        JOIN dim_terminals t ON t.id = f.terminal_id
+        WHERE f.date::DATE < greatest(c.issue_date, e.accreditation_date, t.installation_date)""",
+    "no record is dated after the window": f"""
+        SELECT count(*) FROM (
+          {" UNION ALL ".join(f"SELECT {column} AS day FROM {table}" for table, column in DATES)})
+        WHERE day > (SELECT max(date)::DATE FROM fact_transactions)""",
     "no balance goes negative": """
         SELECT count(*) FROM fact_balance_movements WHERE posterior_balance < 0""",
     "the final balance is the last movement": """
