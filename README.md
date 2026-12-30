@@ -108,7 +108,7 @@ The official build (seed 42, Sep 2025 – Aug 2026, scale 4) is on **[Kaggle](ht
 
 | | |
 |---|---|
-| Purchase attempts | **5.7 million**, with the issuer's answer and decline reason |
+| Purchase attempts | **6.0 million**, with the issuer's answer and decline reason |
 | Balance movements | **5.6 million** credits, debits and reversals, chained |
 | World | 800 companies · 34 thousand cardholders · 8 thousand establishments · 12 thousand terminals, in real IBGE municipalities |
 | Fraud | labelled by scenario (account takeover, card not present, intercepted card, skimming), plus disputes including friendly fraud — [`docs/fraud-scenarios.md`](docs/fraud-scenarios.md) |
@@ -176,7 +176,7 @@ Build the dataset — `setup → simulate → etl → export`:
 
 ```sh
 make dataset                 # a year at scale 1: about 2.5 million transactions, 4 minutes
-make dataset SCALE=4         # the official size: about 5.7 million, 7 minutes, 3 GB of memory
+make dataset SCALE=4         # the official size: about 6.0 million, 7 minutes, 3 GB of memory
 make dataset DAYS=90 TODAY=2026-10-30 SEED=7
 make help                    # every target
 ```

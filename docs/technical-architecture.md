@@ -57,7 +57,7 @@ day), then builds, answers and writes one month at a time; balances and
 pending reversals carry over. The load drops the foreign keys and secondary
 indexes of `transactions` and `balance_history` and rebuilds them once, in
 the same transaction. `etl` copies the two big tables to DuckDB in chunks.
-A year at scale 4 (5.7 million transactions) needs about 3 GB.
+A year at scale 4 (6.0 million transactions) needs about 3 GB.
 
 ## Data models
 

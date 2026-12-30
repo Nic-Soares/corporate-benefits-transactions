@@ -5,7 +5,7 @@ What goes on the Kaggle dataset page, and how to publish a new version.
 | Field | Value |
 |---|---|
 | Title | Brazilian Benefit-Card Transactions (Synthetic) |
-| Subtitle | 5.7M benefit-card purchases answered by a simulated issuer, with fraud labels |
+| Subtitle | 6.0M benefit-card purchases answered by a simulated issuer, with fraud labels |
 | URL slug | `brazilian-benefit-card-transactions` |
 | Cover image | `cover.png` (1600 × 800) |
 | Description | `dataset-description.md` |
