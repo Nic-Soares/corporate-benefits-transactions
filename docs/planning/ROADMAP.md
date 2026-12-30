@@ -22,7 +22,8 @@
 | `EP-11` Kaggle release | ✅ Done — public 2026-11-03 | Kaggle |
 | `EP-12` Architecture review: a coherent dataset at volume | ✅ Done — merged into `develop` 2026-11-03 |
 | `EP-13` Layout and developer infrastructure | ✅ Done — merged into `develop` 2026-11-03 (ADR-019) | code, `config/`, `database/`, `.github/` |
-| `EP-14` Approval by wallet | 🔄 In review — dataset `1.1.0` (ADR-020) | code, `database/`, `docs/`, `kaggle/` |
+| `EP-14` Approval by wallet | 🔄 Merged into `develop` 2026-12-30 (ADR-020); release `v1.1.0` pending | code, `database/`, `docs/`, `kaggle/` |
+| `EP-15` Behaviour per cardholder | 📋 Planned | `src/simulation/`, `config/simulation.yaml`, `src/pipeline/profile.py` |
 
 ### Git workflow
 
@@ -641,3 +642,37 @@ Found on the way: `src/adapters/`, an empty folder left by an old commit.
 - [x] Export: two foreign keys and three rules (88 checks on a full dataset)
 - [x] Validated against the files of `v1.0.0`: every old column with the same values
 - [ ] Release `v1.1.0` and the new Kaggle version
+
+---
+
+## EP-15 — Behaviour per cardholder
+
+**Dependencies:** `EP-14` released (`v1.1.0`). **Size:** M. Not started.
+
+The generator draws good marginals, but its events are independent of each other. Measured on v1.0.0, legit purchases:
+
+| Measure | v1.0.0 | Expected of real cardholders |
+|---|---|---|
+| Ticket: log-normal per kind of place (skewness and excess kurtosis of the log) | ≈ 0 | Good as it is |
+| Purchases per card and week, variance ÷ mean | 1.2 | Good as it is; a Poisson or binomial count would add nothing |
+| Variance of the restaurant ticket (log) explained by the card | 0% | Each person has a usual ticket |
+| Another attempt within 10 minutes of a wrong PIN | 1.05% (1.08% after an approval) | Much higher: people type it again |
+| Wrong PINs per card, dispersion against equal chances | 0.98 | Above 1: some people miss more often |
+
+`ST-15.2` to `ST-15.4` add draws, so the same seed stops giving the data of `1.x`: they ship together in a new dataset version, with an ADR. `ST-15.1` changes no data and can come first. There is no real data to calibrate with: every new parameter is an assumption, documented as one.
+
+### ST-15.1 — Statistical checks in the export
+- [ ] Where a `quality_profile` range guards a value set in the config, replace the fixed range with an interval around that value (standard error plus a tolerance)
+- [ ] Judge by the size of the difference, not by a p-value: with 5.7 million rows almost any difference is significant
+- [ ] Measure the dependence in the table above, so `ST-15.2` to `ST-15.4` have a target
+
+### ST-15.2 — A usual ticket per cardholder
+- [ ] A factor drawn once per card scales its tickets, keeping each category's median and the monthly spending
+- [ ] Fraud amounts stay independent of it, so "unusual for this cardholder" becomes a signal
+
+### ST-15.3 — Trying again after a decline
+- [ ] The chance of another attempt within minutes depends on the reason: P(retry | `decline_reason`), high for a wrong PIN; today only giving up for lack of balance exists
+- [ ] Approval stays within the profile's range
+
+### ST-15.4 — Wrong PINs per cardholder
+- [ ] Each cardholder has their own chance of a wrong PIN (beta-binomial) around `wrong_pin_ratio`
