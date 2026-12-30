@@ -80,7 +80,8 @@ generation_settings:
     GIFT:        {monthly_credit: {min: 100.00, max: 600.00},  daily_limit: 0,       monthly_limit: 0, daily_count_limit: 0}
     PREMIUM:     {monthly_credit: {min: 100.00, max: 1000.00}, daily_limit: 0,       monthly_limit: 0, daily_count_limit: 0}
 
-  # Days from a card's issue to the activation of its wallets (no later than today)
+  # Days from a card's issue to the activation of its wallets (within the data:
+  # a card issued in its last days draws from the days left)
   wallet_activation_days: {min: 0, max: 15}
 
   # Balance at the start of the simulation, as a share of the monthly credit
@@ -137,7 +138,9 @@ generation_settings:
     PAG: 0.12
     SAF: 0.04
 
-  # Dates
+  # Dates. "today" is the last day of the data, the eve of the reference day
+  # (--today), where the simulated window ends: nothing is dated after it. A
+  # card or a terminal due later doesn't exist yet
   date_ranges:
     cardholder_admission:
       start: "-10y"

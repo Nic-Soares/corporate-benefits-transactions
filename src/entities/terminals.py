@@ -23,7 +23,9 @@ def generate_terminals(
     establishments_df: pl.DataFrame,
     business_data: dict,
 ) -> pl.DataFrame:
-    """At least one terminal per establishment, of the kind its category uses.
+    """At least one terminal per establishment, of the kind its category uses. One
+    installed after the last day of the data doesn't exist yet: a shop
+    accredited in the last weeks may still have none.
 
     Shops get a POS or TEF of an acquirer drawn by `acquirer_distribution`;
     online businesses an acquirer's e-commerce gateway; cash machines the ATM
@@ -56,11 +58,9 @@ def generate_terminals(
             acquirer_id = fake.weighted_key(weights)
         terminal_model = random.choice(models(acquirer_id, kind))
         status = fake.status("terminal")
-        # A few days after the accreditation, no later than today
-        installed = min(
-            establishment["accreditation_date"]
-            + timedelta(days=random.randint(delay["min"], delay["max"])),
-            fake.reference_date,
+        # A few days after the accreditation
+        installed = establishment["accreditation_date"] + timedelta(
+            days=random.randint(delay["min"], delay["max"])
         )
         terminals.append(
             {
@@ -75,4 +75,4 @@ def generate_terminals(
             }
         )
 
-    return pl.DataFrame(terminals)
+    return pl.DataFrame([t for t in terminals if t["installation_date"] <= fake.last_day()])

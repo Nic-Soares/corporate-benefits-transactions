@@ -36,6 +36,12 @@ def seed(value: int, today: date | None = None) -> None:
     reference_date = today or date.today()
 
 
+def last_day() -> date:
+    """The last day of the data: the eve of the reference day, where the
+    simulated window ends."""
+    return reference_date - timedelta(days=1)
+
+
 def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.UUID(int=random.getrandbits(128), version=4)}"
 
@@ -73,11 +79,11 @@ def status(entity: str) -> str:
 
 def status_since(status: str, start: date) -> date:
     """The day `status` began: the record's start when active; otherwise a day
-    from the start to today, leaning to early in the record's life
+    from the start to the last day of the data, leaning to early in the record's life
     (`status_since_skew`)."""
     if status == "active":
         return start
-    span = max((reference_date - start).days, 0)
+    span = max((last_day() - start).days, 0)
     return start + timedelta(days=round(span * random.random() ** SETTINGS["status_since_skew"]))
 
 
@@ -133,9 +139,10 @@ def company_names(word: str | None = None) -> tuple[str, str]:
 
 
 def relative_date(spec: str) -> date:
-    """`"today"` or `"-<n>y"` / `"-<n>d"`, relative to `reference_date`."""
+    """`"today"` (the last day of the data) or `"-<n>y"` / `"-<n>d"`, relative to
+    `reference_date`."""
     if spec == "today":
-        return reference_date
+        return last_day()
     amount, unit = int(spec[1:-1]), spec[-1]
     days = amount * 365 if unit == "y" else amount
     return reference_date - timedelta(days=days)

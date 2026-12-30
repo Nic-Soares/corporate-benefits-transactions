@@ -493,7 +493,7 @@
     },
     {
       "path": "dim_cardholders.parquet",
-      "description": "Employees who hold the cards. No names or documents.",
+      "description": "Employees who hold the cards; one hired in the last weeks may have no card yet. No names or documents.",
       "schema": {
         "fields": [
           {
@@ -599,7 +599,7 @@
     },
     {
       "path": "dim_establishments.parquet",
-      "description": "Shops, online businesses and cash machines where cards are used. No CNPJ.",
+      "description": "Shops, online businesses and cash machines where cards are used; one accredited in the last weeks may have no terminal yet. No CNPJ.",
       "schema": {
         "fields": [
           {

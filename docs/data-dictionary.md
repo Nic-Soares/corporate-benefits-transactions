@@ -92,7 +92,7 @@ Benefit cards. The program fixes the wallets and the network.
 
 ## `dim_cardholders`
 
-Employees who hold the cards. No names or documents.
+Employees who hold the cards; one hired in the last weeks may have no card yet. No names or documents.
 
 | Column | Type | Description |
 |---|---|---|
@@ -124,7 +124,7 @@ Employers that give the benefits. Holdings and their branches. No CNPJ.
 
 ## `dim_establishments`
 
-Shops, online businesses and cash machines where cards are used. No CNPJ.
+Shops, online businesses and cash machines where cards are used; one accredited in the last weeks may have no terminal yet. No CNPJ.
 
 | Column | Type | Description |
 |---|---|---|
