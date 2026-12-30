@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+### Features
+
+* The wallet every attempt was going to: `intended_card_wallet_id` and `intended_wallet_id` in `fact_transactions` (the first also in the OLTP `transactions`), filled on declines that came before a wallet was chosen, so approval by wallet counts them; empty when several wallets were possible ([ADR-020](docs/adr/020-intended-wallet.md))
+* 5 more quality checks (88): the new foreign keys and the rules of the intended wallet
+
+`card_wallet_id` and `wallet_id` keep their meaning, and every column of 1.0.0 has the same values. The order of the rows can differ, so `fact_transactions_sample.csv` holds other rows.
+
 ## 1.0.0 (2026-11-03)
 
 First public release.
